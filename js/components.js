@@ -1,0 +1,157 @@
+/* ===== Shared UI components ===== */
+const Icon = ({ d, size = 18 }) => html`
+  <svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    ${(Array.isArray(d) ? d : [d]).map((p, i) => html`<path key=${i} d=${p} />`)}
+  </svg>`;
+
+const P = {
+  search: 'M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z',
+  download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
+  x: 'M18 6L6 18M6 6l12 12',
+  film: ['M3 5h18v14H3z', 'M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4'],
+  trash: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'],
+  edit: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
+  check: 'M20 6L9 17l-5-5',
+  arrowLeft: 'M19 12H5M12 5l-7 7 7 7',
+  arrowRight: 'M5 12h14M12 5l7 7-7 7',
+  grid: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M14 14h7v7h-7z', 'M3 14h7v7H3z'],
+  upload: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M17 8l-5-5-5 5', 'M12 3v12'],
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z',
+  shuffle: ['M16 3h5v5', 'M4 20L21 3', 'M21 16v5h-5', 'M15 15l6 6', 'M4 4l5 5'],
+  logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'M16 17l5-5-5-5', 'M21 12H9'],
+  lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+  link: ['M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7', 'M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'],
+  eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
+  plus: 'M12 5v14M5 12h14',
+  alert: ['M12 9v4', 'M12 17h.01', 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'],
+};
+const mk = (d, size) => () => html`<${Icon} d=${d} size=${size} />`;
+const SearchIcon = mk(P.search), DownloadIcon = mk(P.download, 16), XIcon = mk(P.x, 18), FilmIcon = mk(P.film, 28);
+const TrashIcon = mk(P.trash, 15), EditIcon = mk(P.edit, 15), CheckIcon = mk(P.check, 16), ArrowLeftIcon = mk(P.arrowLeft, 16);
+const ArrowRightIcon = mk(P.arrowRight, 16), GridIcon = mk(P.grid), UploadIcon = mk(P.upload), ListIcon = mk(P.list);
+const FolderIcon = mk(P.folder, 20), ShuffleIcon = mk(P.shuffle, 16), LogoutIcon = mk(P.logout, 16), LockIcon = mk(P.lock, 20);
+const LinkIcon = mk(P.link, 16), EyeIcon = mk(P.eye, 16), PlusIcon = mk(P.plus, 16), AlertIcon = mk(P.alert, 16);
+
+const HeartIcon = ({ filled, size = 16 }) => html`
+  <svg width=${size} height=${size} viewBox="0 0 24 24" fill=${filled ? '#ef4444' : 'none'} stroke=${filled ? '#ef4444' : 'currentColor'} stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+  </svg>`;
+
+const typeLabel = c => (isEntrance(c) ? 'Entrance' : 'Clip');
+
+function Toast({ message, onDone }) {
+  useEffect(() => { const t = setTimeout(onDone, 2400); return () => clearTimeout(t); }, [message]);
+  return html`<div className="toast" role="status"><${CheckIcon} /> ${message}</div>`;
+}
+
+function TypeBadge({ type }) {
+  if (!type) return null;
+  return html`<span className=${'badge ' + getTypeKey(type)}>${isEntrance({ clip_type: type }) ? 'Entrance' : 'Clip'}</span>`;
+}
+
+function GDriveConverter({ value, onChange }) {
+  const [copied, setCopied] = useState(false);
+  const id = extractGDriveId(value);
+  const convert = val => {
+    const v = val.trim(), gid = extractGDriveId(v);
+    onChange(gid && v.includes('drive.google') ? `https://drive.google.com/uc?export=download&id=${gid}` : v);
+  };
+  const copy = () => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  return html`
+    <div className="form-group">
+      <label className="form-label">Video URL</label>
+      <div className="input-affix">
+        <${LinkIcon} />
+        <input type="text" className="form-input" placeholder="Paste a Google Drive share link or direct .mp4 URL" value=${value} onChange=${e => convert(e.target.value)} />
+      </div>
+      <div className="form-hint">
+        ${id ? html`<span className="ok"><${CheckIcon} /> Google Drive link detected and converted to a download URL.</span>`
+          : value ? html`<span>Direct URL will be used as-is.</span>`
+          : html`<span>Google Drive share links are converted automatically.</span>`}
+        ${value && html`<button type="button" className="text-btn" onClick=${copy}>${copied ? 'Copied' : 'Copy URL'}</button>`}
+      </div>
+    </div>`;
+}
+
+function VideoModal({ clip, index, total, onClose, onPrev, onNext, favorites, onToggleFavorite }) {
+  const isSaved = favorites.includes(String(clip.id));
+  const noVideo = !clip.url;
+
+  useEffect(() => {
+    const onKey = e => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft' && onPrev) onPrev();
+      if (e.key === 'ArrowRight' && onNext) onNext();
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [onClose, onPrev, onNext]);
+
+  return html`
+    <div className="modal-backdrop" onClick=${e => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true">
+      <button className="modal-nav prev" disabled=${!onPrev} onClick=${() => onPrev && onPrev()} aria-label="Previous clip"><${ArrowLeftIcon} /></button>
+      <button className="modal-nav next" disabled=${!onNext} onClick=${() => onNext && onNext()} aria-label="Next clip"><${ArrowRightIcon} /></button>
+      <div className="modal">
+        <div className="modal-video">
+          ${noVideo ? html`<div className="modal-empty"><${FilmIcon} /><span>No video attached to this clip</span></div>`
+          : isGDriveLink(clip.url) ? html`<iframe src=${getGDriveEmbedUrl(clip.url)} allow="autoplay" allowFullScreen></iframe>`
+          : html`<video key=${clip.url} controls autoPlay><source src=${clip.url} /></video>`}
+        </div>
+        <div className="modal-body">
+          <div className="modal-head">
+            <div>
+              <div className="modal-meta"><${TypeBadge} type=${clip.clip_type || 'Clip'} /><span>${clip.hero}</span></div>
+              <h3 className="modal-title">${clip.title}</h3>
+            </div>
+            <div className="row">
+              <button className=${'icon-btn ' + (isSaved ? 'saved' : '')} onClick=${() => onToggleFavorite(clip.id)} title=${isSaved ? 'Remove from saved' : 'Save clip'} aria-label="Save clip"><${HeartIcon} filled=${isSaved} /></button>
+              <button className="icon-btn" onClick=${onClose} aria-label="Close"><${XIcon} /></button>
+            </div>
+          </div>
+          ${clip.description && clip.description.trim() && html`<div className="modal-desc"><div className="modal-desc-label">About this clip</div><p>${clip.description}</p></div>`}
+          <div className="modal-foot">
+            <div className="modal-info">
+              ${clip.ign && clip.ign.trim() && html`<span>Owner <strong>${clip.ign.split(',').filter(Boolean).map(t => t.trim()).join(', ')}</strong></span>`}
+              ${clip.duration && html`<span>Duration <strong>${clip.duration}</strong></span>`}
+              <span>${index + 1} of ${total}</span>
+            </div>
+            ${noVideo ? html`<span className="btn btn-secondary disabled"><${DownloadIcon} /> No file</span>`
+              : html`<a href=${clip.url} download=${clip.title} className="btn btn-primary" target="_blank" rel="noreferrer"><${DownloadIcon} /> Download</a>`}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function ClipCard({ clip, onPlay, onDownload, favorites, onToggleFavorite }) {
+  const isSaved = favorites.includes(String(clip.id));
+  const owner = clip.ign ? clip.ign.split(',').filter(Boolean)[0] : '';
+  return html`
+    <article className=${'card ' + (isSaved ? 'is-saved' : '')} onClick=${() => onPlay(clip)} tabIndex="0" onKeyDown=${e => e.key === 'Enter' && onPlay(clip)}>
+      <div className="card-thumb">
+        ${clip.thumb
+          ? html`<img src=${clip.thumb} alt=${clip.title} loading="lazy" onError=${e => (e.target.style.display = 'none')} />`
+          : null}
+        <div className="card-placeholder"><${FilmIcon} /></div>
+        <${TypeBadge} type=${clip.clip_type || 'Clip'} />
+        ${clip.duration && html`<span className="card-duration">${clip.duration}</span>`}
+        <button className=${'heart ' + (isSaved ? 'saved' : '')} onClick=${e => { e.stopPropagation(); onToggleFavorite(clip.id); }} title=${isSaved ? 'Remove from saved' : 'Save clip'} aria-label="Save clip">
+          <${HeartIcon} filled=${isSaved} size=${15} />
+        </button>
+        <div className="card-play"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z" /></svg></span></div>
+      </div>
+      <div className="card-body">
+        <div className="card-hero">${clip.hero}</div>
+        <h3 className="card-title">${clip.title}</h3>
+        <div className="card-foot">
+          <span className="card-owner">${owner ? owner.trim() : 'Unknown owner'}</span>
+          <button className="btn btn-secondary btn-sm" onClick=${e => { e.stopPropagation(); onDownload(clip); }} aria-label="Download"><${DownloadIcon} /> <span className="dl-label">Download</span></button>
+        </div>
+      </div>
+    </article>`;
+}
+
+const SkeletonGrid = ({ n = 8 }) => html`
+  <div className="grid">${Array.from({ length: n }, (_, i) => html`<div key=${i} className="card skeleton"><div className="card-thumb"></div><div className="card-body"><div className="sk-line w40"></div><div className="sk-line w80"></div><div className="sk-line w60"></div></div></div>`)}</div>`;

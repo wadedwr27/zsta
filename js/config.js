@@ -1,0 +1,47 @@
+/* ===== Config, constants, helpers ===== */
+const { useState, useEffect, useRef, useMemo } = React;
+const html = htm.bind(React.createElement);
+
+const SUPABASE_URL = 'https://xfknfriidrpaoyxyfehq.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhma25mcmlpZHJwYW95eHlmZWhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NTA1ODAsImV4cCI6MjA5NTAyNjU4MH0.mYZS6W1t8ICVWTFtB88gNKPvRD3qZMMtlXwCDBrN7Tw';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* Admin password is no longer stored in plain text.
+   This is the SHA-256 of "ainezta:" + password. To change it, run in the browser console:
+   sha256('ainezta:YourNewPassword').then(console.log)  -> paste the result below. */
+const ADMIN_PASSWORD_HASH = '79927470739a8d3552e280dc06a8e469c4790efb47a03bc19dcc723e137a248b';
+/* Homepage hero collage: up to 4 hero images placed in the site folder. Empty slots (or missing files)
+   fall back to the latest clip thumbnails. Set to [] to always use clip thumbnails. */
+const HERO_ARTS = ['hero1.png', 'hero2.png', 'hero3.png', 'hero4.png'];
+const SESSION_KEY = 'ainezta_admin_session';
+const FAVORITES_KEY = 'ainezta_favorites';
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const loadFavorites = () => { try { return JSON.parse(localStorage.getItem(FAVORITES_KEY)) || []; } catch { return []; } };
+const saveFavorites = ids => { try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(ids)); } catch {} };
+
+const SwalBW = Swal.mixin({
+  background: '#111114', color: '#fafafa',
+  confirmButtonColor: '#fafafa', cancelButtonColor: '#26262c',
+  customClass: { confirmButton: 'swal-confirm-bw', cancelButton: 'swal-cancel-bw', popup: 'swal-popup-bw' },
+});
+
+function extractGDriveId(input) {
+  if (!input) return null;
+  for (const p of [/drive\.google\.com\/file\/d\/([\w-]+)/, /drive\.google\.com\/open\?id=([\w-]+)/, /[?&]id=([\w-]+)/]) {
+    const m = input.match(p); if (m) return m[1];
+  }
+  return null;
+}
+const isGDriveLink = url => !!url && url.includes('drive.google.com');
+const getGDriveEmbedUrl = url => { const id = extractGDriveId(url); return id ? `https://drive.google.com/file/d/${id}/preview` : null; };
+
+const getTypeKey = type => (type === 'Entrance Animation' ? 'entrance' : 'clip');
+const isEntrance = c => c.clip_type === 'Entrance Animation';
+const isRegular = c => !c.clip_type || c.clip_type === 'Clip';
+
+const HEROES = ("Aamon,Akai,Aldous,Alice,Alpha,Alucard,Angela,Argus,Arlott,Atlas,Aurora,Aulus,Badang,Balmond,Bane,Barats,Baxia,Beatrix,Belerick,Benedetta,Brody,Bruno,Carmilla,Cecilion,Chang'e,Chip,Chou,Cici,Claude,Clint,Collie,Cyclops,Diggie,Dyrroth,Edith,Esmeralda,Estes,Eudora,Fanny,Faramis,Floryn,Franco,Fredrinn,Freya,Gatotkaca,Gloo,Gord,Granger,Grock,Guinevere,Gusion,Hanabi,Hanzo,Harith,Harley,Hayabusa,Helcurt,Hirara,Hilda,Hylos,Irithel,Ixia,Jawhead,Johnson,Joy,Julian,Kadita,Kagura,Kaja,Kalea,Karina,Karrie,Khaleed,Khufra,Kimmy,Lancelot,Lapu-Lapu,Layla,Leomord,Lesley,Ling,Lolita,Lukas,Lunox,Luo Yi,Lylia,Marcel,Martis,Masha,Mathilda,Melissa,Minsitthar,Minotaur,Miya,Moskov,Nana,Natalia,Natan,Nolan,Novaria,Obsidia,Odette,Paquito,Pharsa,Phoveus,Popol and Kupa,Rafaela,Roger,Ruby,Saber,Selena,Silvanna,Sora,Sun,Suyou,Terizla,Thamuz,Tigreal,Uranus,Vale,Valentina,Valir,Vexana,Wanwan,X.Borg,Xavier,Yi Sun-shin,Yin,Yu Zhong,Yve,Zhask,Zhuxin,Zetian,Zilong").split(',');
