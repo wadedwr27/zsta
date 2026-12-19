@@ -478,7 +478,7 @@ function Admin({ onBack, onLogout }) {
             <${Ico} />${id === 'clips' && clips.length > 0 && html`<span className="dock-count">${clips.length > 99 ? '99+' : clips.length}</span>`}
           </button>`)}
         <span className="dock-sep"></span>
-        <button className="dock-item" data-label="View site" aria-label="View site" onClick=${onBack}><${EyeIcon} /></button>
+        <button className="dock-item hide-xs" data-label="View site" aria-label="View site" onClick=${onBack}><${EyeIcon} /></button>
         <button className="dock-item danger" data-label="Sign out" aria-label="Sign out" onClick=${confirmLogout}><${LogoutIcon} /></button>
       </nav>
     </div>`;
