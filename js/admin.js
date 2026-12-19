@@ -97,7 +97,7 @@ function AvatarUploader({ value, name, onChange, onError }) {
 }
 
 const EMPTY_MEMBER = { name: '', avatar: '', bio: '', links: {} };
-const EMPTY_FORM = { title: '', hero: '', ign: '', url: '', thumb: '', duration: '', clip_type: 'Clip', description: '' };
+const EMPTY_FORM = { title: '', hero: '', ign: '', url: '', thumb: '', duration: '', clip_type: 'Clip', description: '', items: [{ hero: '', skin: '' }] };
 
 function Admin({ onBack, onLogout }) {
   const [page, setPage] = useState('dashboard');
@@ -127,15 +127,24 @@ function Admin({ onBack, onLogout }) {
 
   const toast = msg => SwalBW.fire({ toast: true, position: 'top-end', icon: 'success', title: msg, showConfirmButton: false, timer: 2200, timerProgressBar: true, iconColor: '#a1a1aa' });
   const fail = text => SwalBW.fire({ icon: 'error', title: 'Something went wrong',
-    text: /description/i.test(text) ? 'The database has no "description" column yet. In Supabase, open the SQL Editor and run: alter table clips add column description text;' : text });
+    text: /\bitems\b/i.test(text) && /column|schema/i.test(text) ? 'The database has no "items" column yet. In Supabase, open the SQL Editor and run: ' + ITEMS_SQL
+      : /description/i.test(text) ? 'The database has no "description" column yet. In Supabase, open the SQL Editor and run: alter table clips add column description text;' : text });
+  const setItem = (i, patch) => setForm(p => ({ ...p, items: p.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) }));
+  const addItem = () => setForm(p => ({ ...p, items: [...p.items, { hero: '', skin: '' }] }));
+  const removeItem = i => setForm(p => ({ ...p, items: p.items.filter((_, k) => k !== i) }));
   const resetForm = () => { setForm(EMPTY_FORM); setEditId(null); };
   const go = id => { if (id === 'upload' && page !== 'upload') { /* keep edit state if editing */ } setPage(id); window.scrollTo({ top: 0 }); };
 
   const submit = async e => {
     e && e.preventDefault();
-    if (!form.title.trim() || !form.hero.trim()) return SwalBW.fire({ icon: 'warning', title: 'Missing fields', text: 'Skin name and hero are required.' });
+    const isEnt = form.clip_type === 'Entrance Animation';
+    const items = isEnt ? cleanItems(form.items) : [];
+    if (!form.title.trim()) return SwalBW.fire({ icon: 'warning', title: 'Missing fields', text: isEnt ? 'Video title is required.' : 'Skin name and hero are required.' });
+    if (isEnt ? !items.length : !form.hero.trim()) return SwalBW.fire({ icon: 'warning', title: 'Missing fields', text: isEnt ? 'Add at least one hero that appears in the video.' : 'Skin name and hero are required.' });
     setSaving(true);
-    const payload = { ...form, title: form.title.trim(), hero: form.hero.trim(), clip_type: form.clip_type || 'Clip', date: new Date().toISOString().slice(0, 10) };
+    const heroes = [...new Set(items.map(i => i.hero))];
+    const hero = isEnt ? (heroes.length > 1 ? 'Mixed' : heroes[0]) : form.hero.trim();
+    const payload = { ...form, title: form.title.trim(), hero, items: isEnt ? items : null, clip_type: form.clip_type || 'Clip', date: new Date().toISOString().slice(0, 10) };
     if (editId !== null) {
       const { error } = await sb.from('clips').update(payload).eq('id', editId);
       if (error) fail(error.message); else { toast('Clip updated'); resetForm(); await fetchClips(); setPage('clips'); }
@@ -156,7 +165,8 @@ function Admin({ onBack, onLogout }) {
   });
 
   const edit = c => {
-    setForm({ title: c.title || '', hero: c.hero || '', ign: c.ign || '', url: c.url || '', thumb: c.thumb || '', duration: c.duration || '', clip_type: c.clip_type || 'Clip', description: c.description || '' });
+    setForm({ title: c.title || '', hero: c.hero || '', ign: c.ign || '', url: c.url || '', thumb: c.thumb || '', duration: c.duration || '', clip_type: c.clip_type || 'Clip', description: c.description || '',
+      items: Array.isArray(c.items) && c.items.length ? c.items : (isEntrance(c) && c.hero && c.hero !== 'Mixed' ? [{ hero: c.hero, skin: c.title || '' }] : [{ hero: '', skin: '' }]) });
     setEditId(c.id); go('upload');
   };
 
@@ -192,16 +202,16 @@ function Admin({ onBack, onLogout }) {
 
   const entranceCount = clips.filter(isEntrance).length;
   const regularCount = clips.filter(isRegular).length;
-  const heroCount = new Set(clips.map(c => c.hero).filter(Boolean)).size;
+  const heroCount = countHeroes(clips);
   const noVideo = clips.filter(c => !c.url).length;
-  const heroTally = Object.entries(clips.reduce((m, c) => { if (c.hero) m[c.hero] = (m[c.hero] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const heroTally = tallyHeroes(clips).slice(0, 6);
   const heroMax = heroTally.length ? heroTally[0][1] : 1;
   const entPct = clips.length ? Math.round((entranceCount / clips.length) * 100) : 0;
   const navItems = [['dashboard', 'Dashboard', GridIcon], ['upload', editId ? 'Edit clip' : 'Add clip', UploadIcon], ['clips', 'Manage clips', ListIcon], ['members', 'Members', UsersIcon]];
 
   const tableRows = clips.filter(c =>
     (tType === 'all' || (tType === 'entrance' ? isEntrance(c) : isRegular(c))) &&
-    (!tq || [c.title, c.hero, c.ign].some(v => (v || '').toLowerCase().includes(tq.toLowerCase()))));
+    (!tq || [c.title, c.hero, c.ign, ...itemsSearchText(c)].some(v => (v || '').toLowerCase().includes(tq.toLowerCase()))));
 
   const pick = (id, idx, shift) => {
     if (shift && lastIdx.current !== null) {
@@ -251,7 +261,7 @@ function Admin({ onBack, onLogout }) {
               <strong>${c.title}</strong>
             </div></td>
             <td><span className=${'badge static ' + (isEntrance(c) ? 'entrance' : 'clip')}>${typeLabel(c)}</span></td>
-            <td>${c.hero}</td>
+            <td>${heroLabel(c)}</td>
             ${!compact && html`
               <td>${c.ign || '—'}</td>
               <td>${c.duration || '—'}</td>
@@ -334,17 +344,39 @@ function Admin({ onBack, onLogout }) {
                         <button type="button" key=${v} className=${'choice ' + (form.clip_type === v ? 'on' : '')} onClick=${() => set({ clip_type: v })}><strong>${t}</strong><span>${d}</span></button>`)}
                     </div>
                   </div>
+                  <datalist id="hero-list">${HEROES.map(h => html`<option key=${h} value=${h}></option>`)}</datalist>
                   <div className="form-grid">
-                    <div className="form-group span2"><label className="form-label">Skin name <em>*</em></label>
-                      <input type="text" className="form-input" placeholder="e.g. Street Punk" value=${form.title} onChange=${e => set({ title: e.target.value })} /></div>
-                    <div className="form-group"><label className="form-label">Hero <em>*</em></label>
-                      <input type="text" className="form-input" list="hero-list" placeholder="Type hero name" value=${form.hero} onChange=${e => set({ hero: e.target.value })} />
-                      <datalist id="hero-list">${HEROES.map(h => html`<option key=${h} value=${h}></option>`)}</datalist></div>
-                    <div className="form-group"><label className="form-label">Duration</label>
-                      <input type="text" className="form-input" placeholder="e.g. 0:15" value=${form.duration} onChange=${e => set({ duration: e.target.value })} /></div>
-                    <div className="form-group span2"><label className="form-label">Owner</label>
-                      <input type="text" className="form-input" placeholder="Clip owner" value=${form.ign} onChange=${e => set({ ign: e.target.value })} />
-                      <div className="form-hint"><span>Separate multiple owners with commas.</span></div></div>
+                    ${form.clip_type === 'Entrance Animation' ? html`
+                      <div className="form-group span2"><label className="form-label">Video title <em>*</em></label>
+                        <input type="text" className="form-input" placeholder="e.g. Collector entrances vol. 1" value=${form.title} onChange=${e => set({ title: e.target.value })} />
+                        <div className="form-hint"><span>A name for this entrance video.</span></div></div>
+                      <div className="form-group span2"><label className="form-label">Heroes and skins in this video <em>*</em></label>
+                        <div className="items">
+                          ${form.items.map((it, i) => html`
+                            <div key=${i} className="item-row">
+                              <span className="item-n">${i + 1}</span>
+                              <input type="text" className="form-input" list="hero-list" placeholder="Hero" value=${it.hero} onChange=${e => setItem(i, { hero: e.target.value })} />
+                              <input type="text" className="form-input" placeholder="Skin" value=${it.skin} onChange=${e => setItem(i, { skin: e.target.value })} />
+                              <button type="button" className="icon-btn" aria-label="Remove hero" disabled=${form.items.length < 2} onClick=${() => removeItem(i)}><${XIcon} /></button>
+                            </div>`)}
+                        </div>
+                        <div><button type="button" className="btn btn-secondary btn-sm" onClick=${addItem}><${PlusIcon} /> Add another hero</button></div>
+                        <div className="form-hint"><span>One video can show many heroes and skins. Add each one that appears. With more than one hero, the clip shows as "Mixed" automatically.</span></div></div>
+                      <div className="form-group"><label className="form-label">Duration</label>
+                        <input type="text" className="form-input" placeholder="e.g. 0:15" value=${form.duration} onChange=${e => set({ duration: e.target.value })} /></div>
+                      <div className="form-group"><label className="form-label">Owner</label>
+                        <input type="text" className="form-input" placeholder="Clip owner" value=${form.ign} onChange=${e => set({ ign: e.target.value })} />
+                        <div className="form-hint"><span>Separate multiple owners with commas.</span></div></div>`
+                    : html`
+                      <div className="form-group span2"><label className="form-label">Skin name <em>*</em></label>
+                        <input type="text" className="form-input" placeholder="e.g. Street Punk" value=${form.title} onChange=${e => set({ title: e.target.value })} /></div>
+                      <div className="form-group"><label className="form-label">Hero <em>*</em></label>
+                        <input type="text" className="form-input" list="hero-list" placeholder="Type hero name" value=${form.hero} onChange=${e => set({ hero: e.target.value })} /></div>
+                      <div className="form-group"><label className="form-label">Duration</label>
+                        <input type="text" className="form-input" placeholder="e.g. 0:15" value=${form.duration} onChange=${e => set({ duration: e.target.value })} /></div>
+                      <div className="form-group span2"><label className="form-label">Owner</label>
+                        <input type="text" className="form-input" placeholder="Clip owner" value=${form.ign} onChange=${e => set({ ign: e.target.value })} />
+                        <div className="form-hint"><span>Separate multiple owners with commas.</span></div></div>`}
                     <div className="form-group span2"><label className="form-label">Description</label>
                       <textarea className="form-input" rows="4" maxLength="600" placeholder="Details about this clip: what happens, rank or match info, editing notes, credits…" value=${form.description} onChange=${e => set({ description: e.target.value })}></textarea>
                       <div className="form-hint"><span>Shown to visitors when they open the clip.</span><span className="char-count">${(form.description || '').length}/600</span></div></div>
@@ -380,8 +412,8 @@ function Admin({ onBack, onLogout }) {
                       ${form.duration && html`<span className="card-duration">${form.duration}</span>`}
                     </div>
                     <div className="card-body">
-                      <div className="card-hero">${form.hero || 'Hero'}</div>
-                      <h3 className="card-title">${form.title || 'Skin name'}</h3>
+                      <div className="card-hero">${heroLabel({ hero: form.hero, items: form.clip_type === 'Entrance Animation' ? form.items : [] }) || 'Hero'}</div>
+                      <h3 className="card-title">${form.title || (form.clip_type === 'Entrance Animation' ? 'Video title' : 'Skin name')}</h3>
                       <div className="card-foot"><span className="card-owner">${(form.ign || '').split(',')[0].trim() || 'Owner'}</span></div>
                     </div>
                   </div>
