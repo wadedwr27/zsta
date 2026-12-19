@@ -9,7 +9,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 /* Admin password is no longer stored in plain text.
    This is the SHA-256 of "ainezta:" + password. To change it, run in the browser console:
    sha256('ainezta:YourNewPassword').then(console.log)  -> paste the result below. */
-const ADMIN_PASSWORD_HASH = '79927470739a8d3552e280dc06a8e469c4790efb47a03bc19dcc723e137a248b';
+const ADMIN_PASSWORD_HASH = '811d85fdac6b9d5c4e59abd4b3c57f52fdd385dd27b055de840f1735a9273f84';
 /* Homepage hero collage: up to 4 hero images placed in the site folder. Empty slots (or missing files)
    fall back to the latest clip thumbnails. Set to [] to always use clip thumbnails. */
 const HERO_ARTS = ['hero1.png', 'hero2.png', 'hero3.png', 'hero4.png'];
@@ -45,3 +45,24 @@ const isEntrance = c => c.clip_type === 'Entrance Animation';
 const isRegular = c => !c.clip_type || c.clip_type === 'Clip';
 
 const HEROES = ("Aamon,Akai,Aldous,Alice,Alpha,Alucard,Angela,Argus,Arlott,Atlas,Aurora,Aulus,Badang,Balmond,Bane,Barats,Baxia,Beatrix,Belerick,Benedetta,Brody,Bruno,Carmilla,Cecilion,Chang'e,Chip,Chou,Cici,Claude,Clint,Collie,Cyclops,Diggie,Dyrroth,Edith,Esmeralda,Estes,Eudora,Fanny,Faramis,Floryn,Franco,Fredrinn,Freya,Gatotkaca,Gloo,Gord,Granger,Grock,Guinevere,Gusion,Hanabi,Hanzo,Harith,Harley,Hayabusa,Helcurt,Hirara,Hilda,Hylos,Irithel,Ixia,Jawhead,Johnson,Joy,Julian,Kadita,Kagura,Kaja,Kalea,Karina,Karrie,Khaleed,Khufra,Kimmy,Lancelot,Lapu-Lapu,Layla,Leomord,Lesley,Ling,Lolita,Lukas,Lunox,Luo Yi,Lylia,Marcel,Martis,Masha,Mathilda,Melissa,Minsitthar,Minotaur,Miya,Moskov,Nana,Natalia,Natan,Nolan,Novaria,Obsidia,Odette,Paquito,Pharsa,Phoveus,Popol and Kupa,Rafaela,Roger,Ruby,Saber,Selena,Silvanna,Sora,Sun,Suyou,Terizla,Thamuz,Tigreal,Uranus,Vale,Valentina,Valir,Vexana,Wanwan,X.Borg,Xavier,Yi Sun-shin,Yin,Yu Zhong,Yve,Zhask,Zhuxin,Zetian,Zilong").split(',');
+
+/* ---------- Member profiles ---------- */
+const SOCIALS = [['facebook', 'Facebook'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['discord', 'Discord']];
+const ownerNames = c => (c.ign || '').split(',').map(t => t.trim()).filter(Boolean);
+const MEMBERS_SQL = `create table members (
+  id bigint generated always as identity primary key,
+  name text not null unique,
+  bio text,
+  avatar text,
+  links jsonb default '{}'::jsonb,
+  created_at timestamptz default now()
+);
+alter table members enable row level security;
+create policy "members public read" on members for select using (true);
+create policy "members anon write" on members for all using (true) with check (true);`;
+
+const STORAGE_SQL = `insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true) on conflict (id) do nothing;
+create policy "avatars public read" on storage.objects for select using (bucket_id = 'avatars');
+create policy "avatars anon upload" on storage.objects for insert with check (bucket_id = 'avatars');
+create policy "avatars anon update" on storage.objects for update using (bucket_id = 'avatars');
+create policy "avatars anon delete" on storage.objects for delete using (bucket_id = 'avatars');`;

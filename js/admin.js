@@ -1,6 +1,9 @@
 /* ===== Admin: login + dashboard ===== */
+const EyeOffIcon = () => html`<${Icon} d=${['M17.94 17.94A10 10 0 0 1 12 19c-6.5 0-10-7-10-7a18 18 0 0 1 5.06-5.94', 'M9.9 4.24A9 9 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-2.16 3.19', 'M1 1l22 22', 'M14.12 14.12a3 3 0 1 1-4.24-4.24']} size=${18} />`;
+
 function Login({ onLogin, onBack }) {
   const [pass, setPass] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +27,8 @@ function Login({ onLogin, onBack }) {
           <div className="form-group">
             <label className="form-label" htmlFor="pw">Password</label>
             <div className="input-affix"><${LockIcon} />
-              <input id="pw" type="password" className=${'form-input ' + (error ? 'invalid' : '')} placeholder="Enter admin password" value=${pass} onChange=${e => { setPass(e.target.value); setError(''); }} autoFocus autoComplete="current-password" />
+              <input id="pw" type=${show ? 'text' : 'password'} className=${'form-input has-toggle ' + (error ? 'invalid' : '')} placeholder="Enter admin password" value=${pass} onChange=${e => { setPass(e.target.value); setError(''); }} autoFocus autoComplete="current-password" />
+              <button type="button" className="pw-toggle" onClick=${() => setShow(v => !v)} aria-label=${show ? 'Hide password' : 'Show password'} title=${show ? 'Hide password' : 'Show password'}>${show ? html`<${EyeOffIcon} />` : html`<${EyeIcon} />`}</button>
             </div>
             ${error && html`<div className="form-error"><${AlertIcon} /> ${error}</div>`}
           </div>
@@ -35,6 +39,64 @@ function Login({ onLogin, onBack }) {
     </div>`;
 }
 
+/* Crop to a centered square and compress, like social-app profile photos */
+function cropSquare(file, size = 512) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.width, img.height), c = document.createElement('canvas');
+      c.width = c.height = Math.min(size, s);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => (b ? resolve(b) : reject(new Error('Could not process the image'))), 'image/jpeg', 0.9);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file is not a valid image')); };
+    img.src = url;
+  });
+}
+
+function AvatarUploader({ value, name, onChange, onError }) {
+  const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const ref = useRef(null);
+  const handle = async f => {
+    if (!f) return;
+    if (!f.type.startsWith('image/')) return onError('Please choose an image file (JPG, PNG or WebP).');
+    if (f.size > 10 * 1024 * 1024) return onError('That image is too large. The limit is 10 MB.');
+    setBusy(true);
+    try {
+      const blob = await cropSquare(f);
+      const path = `members/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const { error } = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (error) throw error;
+      onChange(sb.storage.from('avatars').getPublicUrl(path).data.publicUrl);
+    } catch (e) {
+      const m = (e && e.message) || 'Upload failed';
+      onError(/bucket not found/i.test(m) ? 'Photo storage is not set up yet. Open "Photo upload setup" on this page and run the SQL in Supabase.'
+        : /row-level|policy|unauthorized/i.test(m) ? 'Supabase blocked the upload. Run the "Photo upload setup" SQL shown on this page.' : m);
+    }
+    setBusy(false);
+  };
+  return html`
+    <div className="uploader">
+      <div className=${'uploader-avatar ' + (drag ? 'drag' : '') + (busy ? ' busy' : '')} onClick=${() => ref.current && ref.current.click()}
+        onDragOver=${e => { e.preventDefault(); setDrag(true); }} onDragLeave=${() => setDrag(false)}
+        onDrop=${e => { e.preventDefault(); setDrag(false); handle(e.dataTransfer.files[0]); }} role="button" tabIndex="0" aria-label="Upload profile photo">
+        <${Avatar} member=${{ avatar: value }} name=${name || '?'} size=${96} key=${value} />
+        <span className="uploader-overlay">${busy ? html`<span className="spinner small"></span>` : html`<${UploadIcon} />`}</span>
+      </div>
+      <div className="uploader-actions">
+        <div className="row wrap">
+          <button type="button" className="btn btn-secondary btn-sm" onClick=${() => ref.current && ref.current.click()} disabled=${busy}><${UploadIcon} /> ${value ? 'Change photo' : 'Upload photo'}</button>
+          ${value && html`<button type="button" className="btn btn-ghost btn-sm" onClick=${() => onChange('')} disabled=${busy}>Remove</button>`}
+        </div>
+        <div className="form-hint"><span>JPG, PNG or WebP. Cropped to a square automatically. You can also drop an image on the photo.</span></div>
+      </div>
+      <input ref=${ref} type="file" accept="image/*" hidden onChange=${e => { handle(e.target.files[0]); e.target.value = ''; }} />
+    </div>`;
+}
+
+const EMPTY_MEMBER = { name: '', avatar: '', bio: '', links: {} };
 const EMPTY_FORM = { title: '', hero: '', ign: '', url: '', thumb: '', duration: '', clip_type: 'Clip', description: '' };
 
 function Admin({ onBack, onLogout }) {
@@ -48,6 +110,11 @@ function Admin({ onBack, onLogout }) {
   const [tType, setTType] = useState('all');
   const [selected, setSelected] = useState([]);
   const lastIdx = useRef(null);
+  const [members, setMembers] = useState([]);
+  const [membersError, setMembersError] = useState(false);
+  const [memberForm, setMemberForm] = useState(EMPTY_MEMBER);
+  const [memberEditId, setMemberEditId] = useState(null);
+  const [mSaving, setMSaving] = useState(false);
   const set = patch => setForm(p => ({ ...p, ...patch }));
 
   const fetchClips = async () => {
@@ -56,7 +123,7 @@ function Admin({ onBack, onLogout }) {
     if (!error) { setClips(data || []); setSelected(sel => sel.filter(id => (data || []).some(c => c.id === id))); }
     setLoading(false);
   };
-  useEffect(() => { fetchClips(); }, []);
+  useEffect(() => { fetchClips(); fetchMembers(); }, []);
 
   const toast = msg => SwalBW.fire({ toast: true, position: 'top-end', icon: 'success', title: msg, showConfirmButton: false, timer: 2200, timerProgressBar: true, iconColor: '#a1a1aa' });
   const fail = text => SwalBW.fire({ icon: 'error', title: 'Something went wrong',
@@ -93,13 +160,44 @@ function Admin({ onBack, onLogout }) {
     setEditId(c.id); go('upload');
   };
 
+  /* ----- Members ----- */
+  const fetchMembers = async () => {
+    const { data, error } = await sb.from('members').select('*').order('name');
+    if (error) { setMembersError(true); setMembers([]); } else { setMembersError(false); setMembers(data || []); }
+  };
+  const setM = patch => setMemberForm(p => ({ ...p, ...patch }));
+  const setLink = (k, v) => setMemberForm(p => ({ ...p, links: { ...p.links, [k]: v } }));
+  const resetMember = () => { setMemberForm(EMPTY_MEMBER); setMemberEditId(null); };
+  const clipCount = m => clips.filter(c => ownerNames(c).some(n => n.toLowerCase() === m.name.toLowerCase())).length;
+  const memberNames = new Set(members.map(m => m.name.toLowerCase()));
+  const unmatched = [...new Map(clips.flatMap(ownerNames).map(n => [n.toLowerCase(), n])).values()].filter(n => !memberNames.has(n.toLowerCase()));
+
+  const submitMember = async e => {
+    e && e.preventDefault();
+    const name = memberForm.name.trim();
+    if (!name) return SwalBW.fire({ icon: 'warning', title: 'Name required', text: 'Enter the member name. It must match the Owner name used in clips.' });
+    setMSaving(true);
+    const links = Object.fromEntries(Object.entries(memberForm.links).map(([k, v]) => [k, (v || '').trim()]).filter(([, v]) => v));
+    const payload = { name, avatar: memberForm.avatar.trim(), bio: memberForm.bio.trim(), links };
+    const { error } = memberEditId !== null ? await sb.from('members').update(payload).eq('id', memberEditId) : await sb.from('members').insert([payload]);
+    if (error) fail(error.code === '23505' ? 'A member with that name already exists.' : /relation|schema cache|does not exist/i.test(error.message) ? 'The members table is not set up yet. Run the SQL shown on this page in Supabase.' : error.message);
+    else { toast(memberEditId !== null ? 'Member updated' : 'Member added'); resetMember(); await fetchMembers(); }
+    setMSaving(false);
+  };
+  const editMember = m => { setMemberForm({ name: m.name || '', avatar: m.avatar || '', bio: m.bio || '', links: m.links || {} }); setMemberEditId(m.id); window.scrollTo({ top: 0 }); };
+  const removeMember = m => SwalBW.fire({ title: `Delete ${m.name}?`, text: 'Only the profile is removed. Their clips stay in the library.', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Delete' })
+    .then(async r => { if (!r.isConfirmed) return; const { error } = await sb.from('members').delete().eq('id', m.id); if (error) fail(error.message); else { toast('Member deleted'); await fetchMembers(); } });
+
   const confirmLogout = () => SwalBW.fire({ title: 'Sign out?', icon: 'question', showCancelButton: true, confirmButtonText: 'Sign out' }).then(r => r.isConfirmed && onLogout());
 
   const entranceCount = clips.filter(isEntrance).length;
   const regularCount = clips.filter(isRegular).length;
   const heroCount = new Set(clips.map(c => c.hero).filter(Boolean)).size;
   const noVideo = clips.filter(c => !c.url).length;
-  const navItems = [['dashboard', 'Dashboard', GridIcon], ['upload', editId ? 'Edit clip' : 'Add clip', UploadIcon], ['clips', 'Manage clips', ListIcon]];
+  const heroTally = Object.entries(clips.reduce((m, c) => { if (c.hero) m[c.hero] = (m[c.hero] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const heroMax = heroTally.length ? heroTally[0][1] : 1;
+  const entPct = clips.length ? Math.round((entranceCount / clips.length) * 100) : 0;
+  const navItems = [['dashboard', 'Dashboard', GridIcon], ['upload', editId ? 'Edit clip' : 'Add clip', UploadIcon], ['clips', 'Manage clips', ListIcon], ['members', 'Members', UsersIcon]];
 
   const tableRows = clips.filter(c =>
     (tType === 'all' || (tType === 'entrance' ? isEntrance(c) : isRegular(c))) &&
@@ -173,13 +271,20 @@ function Admin({ onBack, onLogout }) {
           <div className="row"><button className="brand" onClick=${onBack} aria-label="View site"><img src="ainezta.webp" alt="" /><span>Ainezta Clips</span></button><span className="topbar-tag">Admin</span></div>
           <div className="row">
             <span className=${'status ' + (loading ? '' : 'ok')}><i></i>Connected to Supabase</span>
-            <button className="btn btn-primary btn-sm" onClick=${() => { resetForm(); go('upload'); }}><${PlusIcon} /> New clip</button>
+            <button className="btn btn-primary btn-sm" onClick=${() => { resetForm(); go('upload'); }}><${PlusIcon} /> <span className="hide-sm">New clip</span></button>
           </div>
         </header>
 
         <main className="admin-content">
           ${page === 'dashboard' && html`
-            <div className="page-title"><h1>Overview</h1><p>A snapshot of your MLBB clip library.</p></div>
+            <div className="page-title"><h1>Welcome back</h1><p>What would you like to do today?</p></div>
+            <div className="actions">
+              ${[['upload', UploadIcon, 'Add a clip', 'Upload a new gameplay clip or entrance animation', () => { resetForm(); go('upload'); }],
+                 ['clips', ListIcon, 'Manage clips', 'Edit, search or delete clips in the library', () => go('clips')],
+                 ['members', UsersIcon, 'Members', 'Add or edit profiles of members and owners', () => go('members')],
+                 ['site', EyeIcon, 'View the site', 'See what visitors see', onBack]].map(([k, Ico, t, d, fn]) => html`
+                <button key=${k} className="action" onClick=${fn}><span className="action-icon"><${Ico} /></span><span className="action-text"><strong>${t}</strong><span>${d}</span></span><${ArrowRightIcon} /></button>`)}
+            </div>
             <div className="metrics">
               <div className="metric"><span>Total clips</span><strong>${clips.length}</strong></div>
               <div className="metric"><span>Entrance animations</span><strong className="c-entrance">${entranceCount}</strong></div>
@@ -188,6 +293,19 @@ function Admin({ onBack, onLogout }) {
             </div>
             ${noVideo > 0 && html`<div className="banner"><${AlertIcon} /> ${noVideo} clip${noVideo > 1 ? 's have' : ' has'} no video URL attached.
               <button className="text-btn" onClick=${() => go('clips')}>Review</button></div>`}
+            ${clips.length > 0 && html`
+              <div className="split">
+                <div className="panel pad">
+                  <h3>Library mix</h3>
+                  <div className="mix-bar"><span style=${{ width: entPct + '%' }}></span></div>
+                  <div className="mix-legend"><span><i className="dot solid"></i>Entrances <strong>${entranceCount}</strong></span><span><i className="dot"></i>Clips <strong>${regularCount}</strong></span></div>
+                </div>
+                <div className="panel pad">
+                  <h3>Top heroes</h3>
+                  <div className="bars">${heroTally.map(([h, n]) => html`
+                    <div key=${h} className="bar-row"><span className="bar-name">${h}</span><div className="bar-track"><i style=${{ width: Math.max(6, (n / heroMax) * 100) + '%' }}></i></div><span className="bar-n">${n}</span></div>`)}</div>
+                </div>
+              </div>`}
             <div className="panel">
               <div className="panel-head"><h3>Recent uploads</h3><button className="btn btn-ghost btn-sm" onClick=${() => go('clips')}>View all <${ArrowRightIcon} /></button></div>
               ${loading ? html`<div className="state"><div className="spinner"></div></div>`
@@ -208,12 +326,12 @@ function Admin({ onBack, onLogout }) {
             <form className="editor" onSubmit=${submit}>
               <div className="editor-main">
                 <div className="panel pad">
-                  <h3>Details</h3>
+                  <h3><span className="step-badge">1</span> Clip details</h3>
                   <div className="form-group">
-                    <label className="form-label">Category</label>
-                    <div className="segmented">
-                      ${[['Clip', 'Gameplay clip'], ['Entrance Animation', 'Entrance animation']].map(([v, l]) => html`
-                        <button type="button" key=${v} className=${form.clip_type === v ? 'on ' + getTypeKey(v) : ''} onClick=${() => set({ clip_type: v })}>${l}</button>`)}
+                    <label className="form-label">What are you uploading?</label>
+                    <div className="choice-grid">
+                      ${[['Clip', 'Gameplay clip', 'Kills, combos and highlights from a match'], ['Entrance Animation', 'Entrance animation', 'The cutscene when a hero enters with a skin']].map(([v, t, d]) => html`
+                        <button type="button" key=${v} className=${'choice ' + (form.clip_type === v ? 'on' : '')} onClick=${() => set({ clip_type: v })}><strong>${t}</strong><span>${d}</span></button>`)}
                     </div>
                   </div>
                   <div className="form-grid">
@@ -234,7 +352,7 @@ function Admin({ onBack, onLogout }) {
                 </div>
 
                 <div className="panel pad">
-                  <h3>Media</h3>
+                  <h3><span className="step-badge">2</span> Video and thumbnail</h3>
                   <${GDriveConverter} value=${form.url} onChange=${url => set({ url })} />
                   <div className="form-group">
                     <label className="form-label">Thumbnail image URL</label>
@@ -271,6 +389,65 @@ function Admin({ onBack, onLogout }) {
                 </div>
               </aside>
             </form>`}
+
+          ${page === 'members' && html`
+            <div className="page-title"><h1>Members</h1><p>Profiles for Ainezta members and clip owners. A profile links to clips automatically when its name matches the clip's Owner.</p></div>
+            ${membersError && html`<div className="banner"><${AlertIcon} /><div>The members table isn't set up yet. Run this in the Supabase SQL Editor, then refresh:<pre className="sql">${MEMBERS_SQL}</pre></div></div>`}
+            <details className="setup"><summary>Photo upload setup (one-time)</summary><p>Profile photos are stored in a public Supabase Storage bucket named <strong>avatars</strong>. Run this once in the SQL Editor:</p><pre className="sql">${STORAGE_SQL}</pre></details>
+            <form className="editor" onSubmit=${submitMember}>
+              <div className="editor-main">
+                <div className="panel pad">
+                  <h3>${memberEditId !== null ? 'Edit member' : 'Add member'}</h3>
+                  ${memberEditId === null && unmatched.length > 0 && html`
+                    <div className="form-group"><label className="form-label">Owners in your clips without a profile</label>
+                      <div className="chips-inline">${unmatched.map(n => html`<button type="button" key=${n} className="chip" onClick=${() => setM({ name: n })}>${n}</button>`)}</div></div>`}
+                  <div className="form-grid">
+                    <div className="form-group span2"><label className="form-label">Name <em>*</em></label>
+                      <input type="text" className="form-input" placeholder="Must match the Owner name in clips" value=${memberForm.name} onChange=${e => setM({ name: e.target.value })} /></div>
+                    <div className="form-group span2"><label className="form-label">Profile photo</label>
+                      <${AvatarUploader} value=${memberForm.avatar} name=${memberForm.name} onChange=${url => setM({ avatar: url })} onError=${fail} /></div>
+                    <div className="form-group span2"><label className="form-label">Bio</label>
+                      <textarea className="form-input" rows="3" maxLength="300" placeholder="A short intro about this member" value=${memberForm.bio} onChange=${e => setM({ bio: e.target.value })}></textarea>
+                      <div className="form-hint"><span className="char-count">${memberForm.bio.length}/300</span></div></div>
+                    ${SOCIALS.map(([k, label]) => html`
+                      <div className="form-group" key=${k}><label className="form-label">${label}</label>
+                        <div className="input-affix"><${SocialIcon} k=${k} /><input type="text" className="form-input" placeholder=${k === 'discord' ? 'Username or invite link' : 'https://…'} value=${memberForm.links[k] || ''} onChange=${e => setLink(k, e.target.value)} /></div></div>`)}
+                  </div>
+                  <div className="row wrap">
+                    <button type="submit" className="btn btn-primary btn-lg" disabled=${mSaving}>${mSaving ? 'Saving…' : memberEditId !== null ? 'Save changes' : 'Add member'}</button>
+                    ${memberEditId !== null && html`<button type="button" className="btn btn-secondary btn-lg" onClick=${resetMember}>Cancel</button>`}
+                  </div>
+                </div>
+              </div>
+              <aside className="editor-side">
+                <div className="panel pad sticky">
+                  <h3>Live preview</h3>
+                  <div className="profile-preview">
+                    <${Avatar} member=${memberForm} name=${memberForm.name || 'Name'} size=${72} />
+                    <div className="team-name">${memberForm.name || 'Member name'}</div>
+                    <p className="profile-bio">${memberForm.bio || 'Bio appears here.'}</p>
+                    <${SocialLinks} links=${memberForm.links} />
+                  </div>
+                </div>
+              </aside>
+            </form>
+            <div className="panel">
+              <div className="panel-head"><h3>All members (${members.length})</h3></div>
+              ${members.length === 0 ? html`<div className="state"><h3>No members yet</h3><p>Add the first profile above.</p></div>` : html`
+                <div className="table-wrap"><table className="table">
+                  <thead><tr><th>Member</th><th>Clips</th><th>Links</th><th className="right">Actions</th></tr></thead>
+                  <tbody>${members.map(m => html`
+                    <tr key=${m.id}>
+                      <td><div className="cell-clip"><${Avatar} member=${m} size=${34} /><strong>${m.name}</strong></div></td>
+                      <td>${clipCount(m)}</td>
+                      <td>${Object.values(m.links || {}).filter(Boolean).length}</td>
+                      <td><div className="row end">
+                        <button type="button" className="btn btn-secondary btn-sm" onClick=${() => editMember(m)}><${EditIcon} /> Edit</button>
+                        <button type="button" className="btn btn-danger btn-sm" onClick=${() => removeMember(m)} aria-label="Delete"><${TrashIcon} /></button>
+                      </div></td>
+                    </tr>`)}</tbody>
+                </table></div>`}
+            </div>`}
 
           ${page === 'clips' && html`
             <div className="page-title"><h1>Manage clips</h1><p>${clips.length} clip${clips.length !== 1 ? 's' : ''} in the database. Tip: Ctrl+click to select several, Shift+click for a range, Ctrl+A for all.</p></div>

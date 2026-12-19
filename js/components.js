@@ -26,19 +26,23 @@ const P = {
   plus: 'M12 5v14M5 12h14',
   alert: ['M12 9v4', 'M12 17h.01', 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'],
 };
+P.home = 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z';
+P.spark = 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z';
+P.play = 'M6 4l14 8-14 8z';
+P.users = ['M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M23 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'];
 const mk = (d, size) => () => html`<${Icon} d=${d} size=${size} />`;
 const SearchIcon = mk(P.search), DownloadIcon = mk(P.download, 16), XIcon = mk(P.x, 18), FilmIcon = mk(P.film, 28);
 const TrashIcon = mk(P.trash, 15), EditIcon = mk(P.edit, 15), CheckIcon = mk(P.check, 16), ArrowLeftIcon = mk(P.arrowLeft, 16);
 const ArrowRightIcon = mk(P.arrowRight, 16), GridIcon = mk(P.grid), UploadIcon = mk(P.upload), ListIcon = mk(P.list);
 const FolderIcon = mk(P.folder, 20), ShuffleIcon = mk(P.shuffle, 16), LogoutIcon = mk(P.logout, 16), LockIcon = mk(P.lock, 20);
-const LinkIcon = mk(P.link, 16), EyeIcon = mk(P.eye, 16), PlusIcon = mk(P.plus, 16), AlertIcon = mk(P.alert, 16);
+const HomeIcon = mk(P.home, 22), SparkIcon = mk(P.spark, 22), PlayIcon = mk(P.play, 20), UsersIcon = mk(P.users), LinkIcon = mk(P.link, 16), EyeIcon = mk(P.eye, 16), PlusIcon = mk(P.plus, 16), AlertIcon = mk(P.alert, 16);
 
 const HeartIcon = ({ filled, size = 16 }) => html`
   <svg width=${size} height=${size} viewBox="0 0 24 24" fill=${filled ? '#ef4444' : 'none'} stroke=${filled ? '#ef4444' : 'currentColor'} stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
   </svg>`;
 
-const typeLabel = c => (isEntrance(c) ? 'Entrance' : 'Clip');
+const typeLabel = c => (isEntrance(c) ? 'Entrance' : 'Gameplay');
 
 function Toast({ message, onDone }) {
   useEffect(() => { const t = setTimeout(onDone, 2400); return () => clearTimeout(t); }, [message]);
@@ -47,7 +51,7 @@ function Toast({ message, onDone }) {
 
 function TypeBadge({ type }) {
   if (!type) return null;
-  return html`<span className=${'badge ' + getTypeKey(type)}>${isEntrance({ clip_type: type }) ? 'Entrance' : 'Clip'}</span>`;
+  return html`<span className=${'badge ' + getTypeKey(type)}>${isEntrance({ clip_type: type }) ? 'Entrance' : 'Gameplay'}</span>`;
 }
 
 function GDriveConverter({ value, onChange }) {
@@ -71,10 +75,13 @@ function GDriveConverter({ value, onChange }) {
           : html`<span>Google Drive share links are converted automatically.</span>`}
         ${value && html`<button type="button" className="text-btn" onClick=${copy}>${copied ? 'Copied' : 'Copy URL'}</button>`}
       </div>
+      <details className="help"><summary>How do I get the link from Google Drive?</summary>
+        <ol><li>Open the video in Google Drive.</li><li>Right-click it, choose Share, and set General access to "Anyone with the link".</li><li>Click Copy link, then paste it in the box above.</li></ol>
+      </details>
     </div>`;
 }
 
-function VideoModal({ clip, index, total, onClose, onPrev, onNext, favorites, onToggleFavorite }) {
+function VideoModal({ clip, index, total, onClose, onPrev, onNext, favorites, onToggleFavorite, memberMap, onOpenProfile }) {
   const isSaved = favorites.includes(String(clip.id));
   const noVideo = !clip.url;
 
@@ -106,26 +113,28 @@ function VideoModal({ clip, index, total, onClose, onPrev, onNext, favorites, on
               <h3 className="modal-title">${clip.title}</h3>
             </div>
             <div className="row">
-              <button className=${'icon-btn ' + (isSaved ? 'saved' : '')} onClick=${() => onToggleFavorite(clip.id)} title=${isSaved ? 'Remove from saved' : 'Save clip'} aria-label="Save clip"><${HeartIcon} filled=${isSaved} /></button>
+              <button className=${'btn btn-secondary btn-sm ' + (isSaved ? 'is-saved' : '')} onClick=${() => onToggleFavorite(clip.id)} title=${isSaved ? 'Remove from saved' : 'Save for later'}><${HeartIcon} filled=${isSaved} size=${15} /> ${isSaved ? 'Saved' : 'Save'}</button>
               <button className="icon-btn" onClick=${onClose} aria-label="Close"><${XIcon} /></button>
             </div>
           </div>
           ${clip.description && clip.description.trim() && html`<div className="modal-desc"><div className="modal-desc-label">About this clip</div><p>${clip.description}</p></div>`}
           <div className="modal-foot">
             <div className="modal-info">
-              ${clip.ign && clip.ign.trim() && html`<span>Owner <strong>${clip.ign.split(',').filter(Boolean).map(t => t.trim()).join(', ')}</strong></span>`}
+              ${ownerNames(clip).length > 0 && html`<span className="owner-line">Owner ${ownerNames(clip).map(n => (memberMap && memberMap[n.toLowerCase()])
+                ? html`<button key=${n} className="owner-chip" onClick=${() => onOpenProfile && onOpenProfile(memberMap[n.toLowerCase()].name)}><${Avatar} member=${memberMap[n.toLowerCase()]} size=${20} />${n}</button>`
+                : html`<strong key=${n}>${n}</strong>`)}</span>`}
               ${clip.duration && html`<span>Duration <strong>${clip.duration}</strong></span>`}
               <span>${index + 1} of ${total}</span>
             </div>
             ${noVideo ? html`<span className="btn btn-secondary disabled"><${DownloadIcon} /> No file</span>`
-              : html`<a href=${clip.url} download=${clip.title} className="btn btn-primary" target="_blank" rel="noreferrer"><${DownloadIcon} /> Download</a>`}
+              : html`<a href=${clip.url} download=${clip.title} className="btn btn-primary" target="_blank" rel="noreferrer"><${DownloadIcon} /> Download clip</a>`}
           </div>
         </div>
       </div>
     </div>`;
 }
 
-function ClipCard({ clip, onPlay, onDownload, favorites, onToggleFavorite }) {
+function ClipCard({ clip, onPlay, onDownload, favorites, onToggleFavorite, memberMap }) {
   const isSaved = favorites.includes(String(clip.id));
   const owner = clip.ign ? clip.ign.split(',').filter(Boolean)[0] : '';
   return html`
@@ -146,7 +155,7 @@ function ClipCard({ clip, onPlay, onDownload, favorites, onToggleFavorite }) {
         <div className="card-hero">${clip.hero}</div>
         <h3 className="card-title">${clip.title}</h3>
         <div className="card-foot">
-          <span className="card-owner">${owner ? owner.trim() : 'Unknown owner'}</span>
+          <span className="card-owner">${owner && memberMap && memberMap[owner.trim().toLowerCase()] ? html`<${Avatar} member=${memberMap[owner.trim().toLowerCase()]} size=${20} />` : null}${owner ? owner.trim() : 'Unknown owner'}</span>
           <button className="btn btn-secondary btn-sm" onClick=${e => { e.stopPropagation(); onDownload(clip); }} aria-label="Download"><${DownloadIcon} /> <span className="dl-label">Download</span></button>
         </div>
       </div>
@@ -155,3 +164,52 @@ function ClipCard({ clip, onPlay, onDownload, favorites, onToggleFavorite }) {
 
 const SkeletonGrid = ({ n = 8 }) => html`
   <div className="grid">${Array.from({ length: n }, (_, i) => html`<div key=${i} className="card skeleton"><div className="card-thumb"></div><div className="card-body"><div className="sk-line w40"></div><div className="sk-line w80"></div><div className="sk-line w60"></div></div></div>`)}</div>`;
+
+function Avatar({ member, name, size = 40 }) {
+  const [bad, setBad] = useState(false);
+  const label = name || (member && member.name) || '?';
+  return html`<span className="avatar" style=${{ width: size, height: size, fontSize: size * 0.4 }}>
+    ${member && member.avatar && !bad ? html`<img src=${member.avatar} alt="" onError=${() => setBad(true)} />` : label.trim().charAt(0).toUpperCase()}</span>`;
+}
+
+function SocialIcon({ k, size = 16 }) {
+  const body = {
+    facebook: html`<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />`,
+    youtube: html`<${React.Fragment}><path d="M2.5 17a24.1 24.1 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.6 49.6 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.1 24.1 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.5 49.5 0 0 1-16.2 0A2 2 0 0 1 2.5 17z" /><path d="M10 15l5-3-5-3z" fill="currentColor" /><//>`,
+    tiktok: html`<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />`,
+    instagram: html`<${React.Fragment}><rect x="2" y="2" width="20" height="20" rx="5" /><path d="M16 11.4A4 4 0 1 1 12.6 8 4 4 0 0 1 16 11.4z" /><path d="M17.5 6.5h.01" /><//>`,
+    discord: html`<${React.Fragment}><path d="M7 5h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-3l-2 2.5L10 18H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" /><circle cx="9" cy="11.5" r="1" fill="currentColor" /><circle cx="15" cy="11.5" r="1" fill="currentColor" /><//>`,
+  }[k];
+  return html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
+function SocialLinks({ links }) {
+  const l = links || {};
+  const items = SOCIALS.filter(([k]) => l[k] && String(l[k]).trim());
+  if (!items.length) return null;
+  return html`<div className="socials">${items.map(([k, label]) => {
+    const v = String(l[k]).trim();
+    return /^https?:\/\//i.test(v)
+      ? html`<a key=${k} className="social" href=${v} target="_blank" rel="noreferrer noopener"><${SocialIcon} k=${k} /> ${label}</a>`
+      : html`<span key=${k} className="social"><${SocialIcon} k=${k} /> ${label}: ${v}</span>`;
+  })}</div>`;
+}
+
+function TeamSection({ members, clips, onOpen }) {
+  if (!members.length) return null;
+  const count = m => clips.filter(c => ownerNames(c).some(n => n.toLowerCase() === m.name.toLowerCase())).length;
+  return html`
+    <section className="section tight" id="team">
+      <div className="container">
+        <div className="section-head center"><h2>Meet the team</h2><p>The people behind the clips.</p></div>
+        <div className="team-grid">
+          ${members.map(m => html`
+            <button key=${m.id} className="team-card" onClick=${() => onOpen(m.name)}>
+              <${Avatar} member=${m} size=${76} />
+              <div className="team-name">${m.name}</div>
+              <div className="team-count">${count(m)} ${count(m) === 1 ? 'clip' : 'clips'}</div>
+            </button>`)}
+        </div>
+      </div>
+    </section>`;
+}
