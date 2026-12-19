@@ -426,3 +426,70 @@ a, button, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-c
   .team-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 480px) { .dock-item.hide-xs, .dock-sep { display: none; } .dock-item { width: 52px; } .dock-item.active { width: 66px; } }
+
+/* ============ Compact phone scale (smaller text, icons, media) ============ */
+@media (max-width: 768px) {
+  body { font-size: 14px; }
+  .container { padding: 0 16px; }
+  .btn { min-height: 38px; padding: 9px 16px; font-size: .82rem; gap: 6px; } .btn-sm { min-height: 32px; padding: 6px 12px; font-size: .76rem; } .btn-lg { min-height: 44px; padding: 11px 20px; font-size: .88rem; }
+  .btn svg { width: 15px; height: 15px; } .icon-btn { width: 34px; height: 34px; } .icon-btn svg { width: 16px; height: 16px; }
+  .nav-inner { height: 52px; } .chips-wrap { top: 52px; } .brand { font-size: .95rem; gap: 8px; } .brand img { height: 28px; width: 28px; } .nav .btn { min-height: 34px; padding: 7px 14px; }
+  .announce { padding: 7px 12px; font-size: .72rem; gap: 8px; } .announce b { font-size: .62rem; padding: 1px 7px; }
+  .hero { padding-top: 28px; } .hero h1 { font-size: 2rem; letter-spacing: -.04em; margin-bottom: 12px; } .hero p { font-size: .9rem; margin-bottom: 20px; }
+  .hero-search { padding: 5px 5px 5px 14px; margin-bottom: 14px; } .hero-search input { font-size: 16px; padding: 8px 4px; } .hero-search .btn { min-height: 36px; padding: 8px 16px; } .hero-search > svg { width: 16px; height: 16px; }
+  .popular > span { font-size: .74rem; }
+  .hero-stage { padding-top: 36px; } .carousel-stage { height: 290px; } .c-card { width: 180px; border-radius: 14px; } .carousel { gap: 16px; } .dots button { width: 6px; height: 6px; } .dots button.on { width: 20px; }
+  .stats-strip > div { padding: 16px 8px; } .stats-strip strong { font-size: 1.45rem; } .stats-strip span { font-size: .7rem; }
+  .section { padding-top: 44px; } .section.tight { padding-top: 32px; padding-bottom: 48px; } .section-head { margin-bottom: 18px; } .section-head.center { margin-bottom: 22px; }
+  .section-head h2 { font-size: 1.35rem; } .section-head p { font-size: .82rem; margin-top: 4px; }
+  .features, .folder-grid { gap: 12px; } .feature-mock { height: 120px; padding: 16px; } .feature-body { padding: 16px 18px 20px; } .feature-body h3 { font-size: .98rem; } .feature-body p { font-size: .82rem; } .step-num { width: 22px; height: 22px; font-size: .7rem; margin-bottom: 8px; }
+  .mock-card { padding: 9px 12px; font-size: .78rem; } .mock-play { width: 24px; height: 24px; }
+  .folder { padding: 18px; border-radius: 16px; } .folder-icon { width: 36px; height: 36px; } .folder-top { margin-bottom: 14px; } .folder-name { font-size: 1.15rem; } .folder-desc { font-size: .8rem; } .folder-strip { margin-top: 16px; gap: 6px; } .folder-foot { margin-top: 16px; } .link-arrow { font-size: .8rem; } .count-pill { font-size: .68rem; padding: 2px 10px; }
+  .team-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; } .team-card { padding: 16px 8px 14px; border-radius: 14px; } .team-card .avatar { width: 52px !important; height: 52px !important; font-size: 20px !important; margin-bottom: 4px; } .team-name { font-size: .8rem; } .team-count { font-size: .68rem; }
+  .faq-item summary { padding: 14px 16px; font-size: .86rem; } .faq-item p { padding: 0 16px 16px; font-size: .82rem; }
+  .cta { padding: 40px 20px; border-radius: 18px; } .cta h2 { font-size: 1.6rem; } .cta p { font-size: .84rem; margin-bottom: 20px; }
+  .footer { padding-top: 36px; } .footer-link, .footer-brand-col p { font-size: .8rem; } .footer-bottom { font-size: .72rem; }
+
+  .page-head { padding-top: 12px; padding-bottom: 10px; } .crumbs { font-size: .76rem; }
+  .toolbar { gap: 8px; padding-bottom: 12px; } .search input { padding: 10px 40px 10px 40px; font-size: 16px; } .search > svg { width: 16px; height: 16px; left: 14px; } .select { min-height: 38px; padding: 8px 14px; font-size: .8rem; }
+  .cat-tabs { margin-bottom: 10px; } .cat-tabs button { padding: 7px 10px; font-size: .76rem; } .cat-tabs em { font-size: .68rem; }
+  .chips { gap: 6px; } .chip { padding: 6px 12px; font-size: .74rem; } .chips-wrap { padding-bottom: 10px; }
+  .results-head { margin: 6px 0 14px; } .results-head h2 { font-size: 1.05rem; } .muted { font-size: .76rem; }
+  .banner { font-size: .78rem; padding: 10px 12px; }
+
+  .card-body { padding: 10px 12px 12px; } .card-hero { font-size: .62rem; } .card-title { font-size: .9rem; margin: 2px 0 10px; }
+  .card-owner { font-size: .7rem; } .card-owner .avatar { width: 16px; height: 16px; } .card .btn-sm { min-height: 28px; padding: 5px 9px; } .card .btn-sm svg { width: 13px; height: 13px; }
+  .badge { font-size: .6rem; padding: 2px 8px; top: 8px; left: 8px; } .card-duration { font-size: .64rem; padding: 1px 6px; bottom: 8px; right: 8px; }
+  .heart { width: 28px; height: 28px; top: 8px; right: 8px; } .heart svg { width: 13px; height: 13px; } .card-play span { width: 38px; height: 38px; }
+  .tabbar { padding: 5px; gap: 2px; bottom: calc(10px + env(safe-area-inset-bottom)); } .tab { height: 40px; min-width: 44px; padding: 0 12px; font-size: .74rem; } .tab svg { width: 19px; height: 19px; } .tab-dot { top: 8px; right: 9px; width: 6px; height: 6px; }
+  .footer { padding-bottom: calc(86px + env(safe-area-inset-bottom)); } .toast { font-size: .78rem; padding: 9px 14px; bottom: calc(70px + env(safe-area-inset-bottom)); }
+
+  .profile-head { gap: 14px; padding: 8px 0 22px; margin-bottom: 18px; } .profile-head .avatar { width: 72px !important; height: 72px !important; font-size: 28px !important; } .profile-info h1 { font-size: 1.45rem; } .profile-count, .profile-bio { font-size: .82rem; } .social { padding: 5px 11px; font-size: .74rem; } .social svg { width: 14px; height: 14px; }
+
+  .modal { max-height: 88vh; max-height: 88dvh; border-radius: 18px 18px 0 0; } .modal-body { padding: 16px 16px 20px; } .modal-title { font-size: 1.1rem; } .modal-meta { font-size: .66rem; margin-bottom: 4px; }
+  .modal-foot { margin-top: 14px; padding-top: 14px; } .modal-info { font-size: .76rem; gap: 8px 14px; } .modal-desc { margin-top: 14px; padding-top: 14px; } .modal-desc p { font-size: .84rem; } .modal-desc-label { font-size: .64rem; }
+  .modal-nav { width: 32px; height: 32px; } .modal-nav svg { width: 15px; height: 15px; } .owner-chip { font-size: .74rem; }
+
+  /* admin */
+  .topbar { height: 52px; padding: 0 14px; } .topbar-tag { font-size: .62rem; padding: 1px 8px; } .admin-content { padding: 16px 16px 100px; }
+  .page-title { margin-bottom: 16px; } .page-title h1 { font-size: 1.3rem; } .page-title p { font-size: .8rem; }
+  .metrics { gap: 10px; margin-bottom: 16px; } .metric { padding: 12px 14px; border-radius: 12px; } .metric span { font-size: .7rem; } .metric strong { font-size: 1.5rem; margin-top: 2px; }
+  .panel { margin-bottom: 14px; border-radius: 12px; } .panel.pad { padding: 16px; } .panel h3 { font-size: .86rem; } .panel.pad > h3 { margin-bottom: 14px; padding-bottom: 10px; } .panel-head, .panel-tools { padding: 12px 14px; }
+  .actions { gap: 10px; margin-bottom: 16px; } .action { padding: 12px 14px; gap: 12px; border-radius: 12px; } .action-icon { width: 34px; height: 34px; border-radius: 10px; } .action-icon svg { width: 17px; height: 17px; } .action-text strong { font-size: .86rem; } .action-text span { font-size: .72rem; }
+  .table tbody tr { padding: 12px 14px; gap: 8px 10px; } .table td { font-size: .78rem; } .cell-clip { gap: 10px; } .cell-clip strong { font-size: .86rem; } .mini-thumb { width: 46px; height: 28px; } .tag { font-size: .66rem; padding: 1px 8px; } .table .btn-sm { min-height: 30px; padding: 5px 10px; }
+  .chk { width: 18px; height: 18px; } .chk-col { width: 28px; }
+  .form-group { margin-bottom: 16px; } .form-label { font-size: .78rem; } .form-input { min-height: 40px; padding: 9px 12px; font-size: 16px; } textarea.form-input { min-height: 96px; } .form-hint { font-size: .72rem; } .input-affix > svg { width: 15px; height: 15px; left: 12px; } .input-affix .form-input { padding-left: 36px; }
+  .choice { padding: 12px 14px; border-radius: 12px; } .choice strong { font-size: .86rem; } .choice span { font-size: .72rem; } .step-badge { width: 19px; height: 19px; font-size: .64rem; margin-right: 6px; } .help { font-size: .76rem; }
+  .uploader { gap: 14px; } .uploader-avatar { width: 72px; height: 72px; } .uploader-avatar .avatar { width: 72px !important; height: 72px !important; font-size: 28px !important; }
+  .editor-side .preview { max-width: 260px; } .segmented button { padding: 7px 12px; font-size: .76rem; } .editor { gap: 14px; }
+  .mix-legend, .bar-row { font-size: .76rem; } .bar-row { grid-template-columns: 74px 1fr 22px; gap: 10px; } .bars { gap: 9px; }
+  .dock { padding: 5px; gap: 2px; bottom: calc(10px + env(safe-area-inset-bottom)); } .dock-item { width: 46px; height: 40px; } .dock-item svg { width: 20px; height: 20px; } .dock-item.active { width: 58px; } .dock-item .dock-count { top: 2px; right: 5px; font-size: .56rem; min-width: 14px; height: 14px; }
+  .bulkbar { padding: 8px 12px; gap: 6px; font-size: .78rem; bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .login-card { padding: 24px 20px; border-radius: 18px; } .login-card h1 { font-size: 1.3rem; } .login-logo { height: 38px; margin-bottom: 16px; } .login-card > p { font-size: .82rem; margin-bottom: 18px; }
+  .swal2-popup.swal-popup-bw { width: 19em !important; font-size: .85rem !important; padding: 1.2em 1em !important; } .swal2-title { font-size: 1.2rem !important; } .swal2-icon { transform: scale(.75); margin: .5em auto !important; }
+}
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } .skeleton .card-body { padding: 10px 12px; }
+  .card-owner { display: flex; min-width: 0; } .dl-label { display: none; } .card-foot { justify-content: space-between; }
+}
+@media (max-width: 340px) { .grid { grid-template-columns: 1fr; } }
