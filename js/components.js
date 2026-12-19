@@ -109,7 +109,7 @@ function VideoModal({ clip, index, total, onClose, onPrev, onNext, favorites, on
         <div className="modal-body">
           <div className="modal-head">
             <div>
-              <div className="modal-meta"><${TypeBadge} type=${clip.clip_type || 'Clip'} /><span>${clip.hero}</span></div>
+              <div className="modal-meta"><${TypeBadge} type=${clip.clip_type || 'Clip'} /><span>${heroLabel(clip)}</span></div>
               <h3 className="modal-title">${clip.title}</h3>
             </div>
             <div className="row">
@@ -117,6 +117,7 @@ function VideoModal({ clip, index, total, onClose, onPrev, onNext, favorites, on
               <button className="icon-btn" onClick=${onClose} aria-label="Close"><${XIcon} /></button>
             </div>
           </div>
+          ${cleanItems(clip.items).length > 0 && html`<div className="modal-desc"><div className="modal-desc-label">In this video</div><div className="item-chips">${cleanItems(clip.items).map((i, k) => html`<span key=${k} className="item-chip"><strong>${i.hero}</strong>${i.skin && html`<span>${i.skin}</span>`}</span>`)}</div></div>`}
           ${clip.description && clip.description.trim() && html`<div className="modal-desc"><div className="modal-desc-label">About this clip</div><p>${clip.description}</p></div>`}
           <div className="modal-foot">
             <div className="modal-info">
@@ -152,7 +153,7 @@ function ClipCard({ clip, onPlay, onDownload, favorites, onToggleFavorite, membe
         <div className="card-play"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z" /></svg></span></div>
       </div>
       <div className="card-body">
-        <div className="card-hero">${clip.hero}</div>
+        <div className="card-hero">${heroLabel(clip)}</div>
         <h3 className="card-title">${clip.title}</h3>
         <div className="card-foot">
           <span className="card-owner">${owner && memberMap && memberMap[owner.trim().toLowerCase()] ? html`<${Avatar} member=${memberMap[owner.trim().toLowerCase()]} size=${20} />` : null}${owner ? owner.trim() : 'Unknown owner'}</span>
