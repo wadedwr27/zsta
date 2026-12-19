@@ -66,3 +66,12 @@ create policy "avatars public read" on storage.objects for select using (bucket_
 create policy "avatars anon upload" on storage.objects for insert with check (bucket_id = 'avatars');
 create policy "avatars anon update" on storage.objects for update using (bucket_id = 'avatars');
 create policy "avatars anon delete" on storage.objects for delete using (bucket_id = 'avatars');`;
+
+/* ---------- Heroes inside a clip (an entrance video can contain many heroes and skins) ---------- */
+const cleanItems = items => (Array.isArray(items) ? items : []).map(i => ({ hero: (i.hero || '').trim(), skin: (i.skin || '').trim() })).filter(i => i.hero);
+const clipHeroes = c => { const h = cleanItems(c.items).map(i => i.hero); return h.length ? [...new Set(h)] : (c.hero ? [c.hero] : []); };
+const heroLabel = c => { const h = clipHeroes(c); return h.length > 1 ? 'Mixed · ' + h.length + ' heroes' : (h[0] || ''); };
+const countHeroes = list => new Set(list.flatMap(clipHeroes).filter(h => h !== 'Mixed')).size;
+const tallyHeroes = list => Object.entries(list.flatMap(clipHeroes).filter(h => h !== 'Mixed').reduce((m, h) => { m[h] = (m[h] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+const itemsSearchText = c => cleanItems(c.items).flatMap(i => [i.hero, i.skin]);
+const ITEMS_SQL = 'alter table clips add column if not exists items jsonb;';
