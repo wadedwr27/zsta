@@ -1,6 +1,6 @@
 /* ===== Footer ===== */
 function Footer({ clips, onOpenFolder }) {
-  const heroes = new Set(clips.map(c => c.hero).filter(Boolean)).size;
+  const heroes = countHeroes(clips);
   return html`
     <footer className="footer">
       <div className="container footer-inner">
@@ -157,12 +157,12 @@ function Gallery({ onAdminClick }) {
   const folderClips = openFolder ? clips.filter(openFolder === 'Entrance Animation' ? isEntrance : isRegular) : clips;
   const q = search.toLowerCase();
   const filtered = folderClips
-    .filter(c => (!showSaved || favorites.includes(String(c.id))) && (hero === 'All' || c.hero === hero)
-      && (!q || [c.title, c.hero, c.ign, c.description].some(v => (v || '').toLowerCase().includes(q))))
+    .filter(c => (!showSaved || favorites.includes(String(c.id))) && (hero === 'All' || clipHeroes(c).includes(hero))
+      && (!q || [c.title, c.hero, c.ign, c.description, ...itemsSearchText(c)].some(v => (v || '').toLowerCase().includes(q))))
     .sort((a, b) => sort === 'az' ? (a.title || '').localeCompare(b.title || '')
       : sort === 'hero' ? (a.hero || '').localeCompare(b.hero || '')
       : sort === 'oldest' ? new Date(a.created_at) - new Date(b.created_at) : 0);
-  const heroesUsed = ['All', ...[...new Set(folderClips.map(c => c.hero).filter(Boolean))].sort()];
+  const heroesUsed = ['All', ...[...new Set(folderClips.flatMap(clipHeroes))].sort()];
 
   const memberMap = Object.fromEntries(members.map(m => [m.name.toLowerCase(), m]));
   const pkey = profileName ? profileName.toLowerCase() : null;
@@ -182,10 +182,10 @@ function Gallery({ onAdminClick }) {
 
   const entranceCount = clips.filter(isEntrance).length;
   const regularCount = clips.filter(isRegular).length;
-  const heroCount = new Set(clips.map(c => c.hero).filter(Boolean)).size;
+  const heroCount = countHeroes(clips);
   const folderLabel = openFolder === 'Entrance Animation' ? 'Entrance animations' : openFolder === 'Clip' ? 'Gameplay clips' : 'All clips';
   const atHome = !browsing && !showSaved && !profileName;
-  const popularHeroes = Object.entries(clips.reduce((m, c) => { if (c.hero) m[c.hero] = (m[c.hero] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+  const popularHeroes = tallyHeroes(clips).slice(0, 6).map(e => e[0]);
 
   const nav = html`
     <header className="nav">
@@ -253,7 +253,7 @@ function Gallery({ onAdminClick }) {
   if (atHome) {
     const latest = clips.slice(0, 8);
     const mosaic = clips.filter(c => c.thumb).slice(0, 4);
-    const sampleHeroes = [...new Set(clips.map(c => c.hero).filter(Boolean))].slice(0, 3);
+    const sampleHeroes = tallyHeroes(clips).slice(0, 3).map(e => e[0]);
     const slides = HERO_ARTS.length ? HERO_ARTS : mosaic.map(c => c.thumb);
     const stat = n => (loading ? '–' : n);
     return html`
