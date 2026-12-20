@@ -49,7 +49,7 @@ const HEROES = ("Aamon,Akai,Aldous,Alice,Alpha,Alucard,Angela,Argus,Arlott,Atlas
 /* ---------- Member profiles ---------- */
 const SOCIALS = [['facebook', 'Facebook'], ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['discord', 'Discord']];
 const ownerNames = c => (c.ign || '').split(',').map(t => t.trim()).filter(Boolean);
-const MEMBERS_SQL = `create table members (
+const MEMBERS_SQL = `create table if not exists members (
   id bigint generated always as identity primary key,
   name text not null unique,
   bio text,
@@ -58,10 +58,16 @@ const MEMBERS_SQL = `create table members (
   created_at timestamptz default now()
 );
 alter table members enable row level security;
+drop policy if exists "members public read" on members;
+drop policy if exists "members anon write" on members;
 create policy "members public read" on members for select using (true);
 create policy "members anon write" on members for all using (true) with check (true);`;
 
-const STORAGE_SQL = `insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true) on conflict (id) do nothing;
+const STORAGE_SQL = `insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true) on conflict (id) do update set public = true;
+drop policy if exists "avatars public read" on storage.objects;
+drop policy if exists "avatars anon upload" on storage.objects;
+drop policy if exists "avatars anon update" on storage.objects;
+drop policy if exists "avatars anon delete" on storage.objects;
 create policy "avatars public read" on storage.objects for select using (bucket_id = 'avatars');
 create policy "avatars anon upload" on storage.objects for insert with check (bucket_id = 'avatars');
 create policy "avatars anon update" on storage.objects for update using (bucket_id = 'avatars');
