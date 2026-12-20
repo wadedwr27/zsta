@@ -151,6 +151,10 @@ function Admin({ onBack, onLogout }) {
     setLoading(false);
   };
   useEffect(() => { fetchClips(); fetchMembers(); }, []);
+  useEffect(() => {
+    if (page !== 'members' || setupDone) return;
+    sb.storage.from('avatars').list('', { limit: 1 }).then(({ error }) => { if (!error) markSetup(); }).catch(() => {});
+  }, [page]);
 
   const toast = msg => SwalBW.fire({ toast: true, position: 'top-end', icon: 'success', title: msg, showConfirmButton: false, timer: 2200, timerProgressBar: true, iconColor: '#a1a1aa' });
   const fail = text => SwalBW.fire({ icon: 'error', title: 'Something went wrong',
@@ -458,7 +462,7 @@ function Admin({ onBack, onLogout }) {
                     <div className="form-group span2"><label className="form-label">Name <em>*</em></label>
                       <input type="text" className="form-input" placeholder="Must match the Owner name in clips" value=${memberForm.name} onChange=${e => setM({ name: e.target.value })} /></div>
                     <div className="form-group span2"><label className="form-label">Profile photo</label>
-                      <${AvatarUploader} value=${memberForm.avatar} name=${memberForm.name} onChange=${url => { setM({ avatar: url }); if (url) markSetup(); }} onError=${fail} /></div>
+                      <${AvatarUploader} value=${memberForm.avatar} name=${memberForm.name} onChange=${url => { setM({ avatar: url }); if (url) markSetup(); }} onError=${msg => { if (/SQL/.test(msg)) { try { localStorage.removeItem('ainezta_storage_ok'); } catch {} setSetupDone(false); } fail(msg); }} /></div>
                     <div className="form-group span2"><label className="form-label">Bio</label>
                       <textarea className="form-input" rows="3" maxLength="300" placeholder="A short intro about this member" value=${memberForm.bio} onChange=${e => setM({ bio: e.target.value })}></textarea>
                       <div className="form-hint"><span className="char-count">${memberForm.bio.length}/300</span></div></div>
