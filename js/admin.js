@@ -96,6 +96,31 @@ function AvatarUploader({ value, name, onChange, onError }) {
     </div>`;
 }
 
+const DRIVE_THUMB = 'https://lh3.googleusercontent.com/d/';
+function ThumbField({ value, onChange }) {
+  const [text, setText] = useState(value || '');
+  const [broken, setBroken] = useState(false);
+  const valid = t => !!extractGDriveId(t) || t.startsWith(DRIVE_THUMB);
+  useEffect(() => { if (!value) setText(t => (valid(t) ? '' : t)); setBroken(false); }, [value]);
+  const change = e => {
+    const v = e.target.value.trim(); setText(e.target.value);
+    const id = extractGDriveId(v);
+    if (id) onChange(DRIVE_THUMB + id); else if (v.startsWith(DRIVE_THUMB)) onChange(v); else onChange('');
+  };
+  const invalid = text.trim() !== '' && !valid(text.trim());
+  return html`
+    <div className="form-group">
+      <label className="form-label">Thumbnail (Google Drive link)</label>
+      <div className="input-affix"><${LinkIcon} />
+        <input type="text" className=${'form-input ' + (invalid ? 'invalid' : '')} placeholder="Paste a Google Drive share link to the image" value=${text} onChange=${change} />
+      </div>
+      ${invalid ? html`<div className="form-error"><${AlertIcon} /> That is not a Google Drive link. Only Google Drive image links are accepted.</div>`
+        : value ? html`<div className="thumb-line"><img src=${value} alt="" onError=${() => setBroken(true)} onLoad=${() => setBroken(false)} />
+            ${broken ? html`<span className="form-error"><${AlertIcon} /> Can't load this image. In Drive, set sharing to "Anyone with the link".</span>` : html`<span className="form-hint ok"><${CheckIcon} /> Thumbnail ready.</span>`}</div>`
+        : html`<div className="form-hint"><span>Upload the image to Google Drive, set sharing to "Anyone with the link", then paste the link here.</span></div>`}
+    </div>`;
+}
+
 const EMPTY_MEMBER = { name: '', avatar: '', bio: '', links: {} };
 const EMPTY_FORM = { title: '', hero: '', ign: '', url: '', thumb: '', duration: '', clip_type: 'Clip', description: '', items: [{ hero: '', skin: '' }] };
 
@@ -115,6 +140,8 @@ function Admin({ onBack, onLogout }) {
   const [memberForm, setMemberForm] = useState(EMPTY_MEMBER);
   const [memberEditId, setMemberEditId] = useState(null);
   const [mSaving, setMSaving] = useState(false);
+  const [setupDone, setSetupDone] = useState(() => { try { return localStorage.getItem('ainezta_storage_ok') === '1'; } catch { return false; } });
+  const markSetup = () => { try { localStorage.setItem('ainezta_storage_ok', '1'); } catch {} setSetupDone(true); };
   const set = patch => setForm(p => ({ ...p, ...patch }));
 
   const fetchClips = async () => {
@@ -386,13 +413,7 @@ function Admin({ onBack, onLogout }) {
                 <div className="panel pad">
                   <h3><span className="step-badge">2</span> Video and thumbnail</h3>
                   <${GDriveConverter} value=${form.url} onChange=${url => set({ url })} />
-                  <div className="form-group">
-                    <label className="form-label">Thumbnail image URL</label>
-                    <div className="input-affix"><${LinkIcon} />
-                      <input type="text" className="form-input" placeholder="https://… (Imgur, Discord CDN or Google Drive image)" value=${form.thumb}
-                        onChange=${e => { const v = e.target.value, id = extractGDriveId(v); set({ thumb: id ? `https://lh3.googleusercontent.com/d/${id}` : v }); }} />
-                    </div>
-                  </div>
+                  <${ThumbField} key=${editId === null ? 'new' : editId} value=${form.thumb} onChange=${thumb => set({ thumb })} />
                 </div>
 
                 <div className="row wrap">
@@ -425,7 +446,7 @@ function Admin({ onBack, onLogout }) {
           ${page === 'members' && html`
             <div className="page-title"><h1>Members</h1><p>Profiles for Ainezta members and clip owners. A profile links to clips automatically when its name matches the clip's Owner.</p></div>
             ${membersError && html`<div className="banner"><${AlertIcon} /><div>The members table isn't set up yet. Run this in the Supabase SQL Editor, then refresh:<pre className="sql">${MEMBERS_SQL}</pre></div></div>`}
-            <details className="setup"><summary>Photo upload setup (one-time)</summary><p>Profile photos are stored in a public Supabase Storage bucket named <strong>avatars</strong>. Run this once in the SQL Editor:</p><pre className="sql">${STORAGE_SQL}</pre></details>
+            ${!setupDone && html`<details className="setup"><summary>Photo upload setup (one-time)</summary><p>Profile photos are stored in a public Supabase Storage bucket named <strong>avatars</strong>. Run this once in the SQL Editor:</p><pre className="sql">${STORAGE_SQL}</pre><button type="button" className="btn btn-secondary btn-sm" onClick=${markSetup}><${CheckIcon} /> I already ran this, hide it</button></details>`}
             <form className="editor" onSubmit=${submitMember}>
               <div className="editor-main">
                 <div className="panel pad">
@@ -437,7 +458,7 @@ function Admin({ onBack, onLogout }) {
                     <div className="form-group span2"><label className="form-label">Name <em>*</em></label>
                       <input type="text" className="form-input" placeholder="Must match the Owner name in clips" value=${memberForm.name} onChange=${e => setM({ name: e.target.value })} /></div>
                     <div className="form-group span2"><label className="form-label">Profile photo</label>
-                      <${AvatarUploader} value=${memberForm.avatar} name=${memberForm.name} onChange=${url => setM({ avatar: url })} onError=${fail} /></div>
+                      <${AvatarUploader} value=${memberForm.avatar} name=${memberForm.name} onChange=${url => { setM({ avatar: url }); if (url) markSetup(); }} onError=${fail} /></div>
                     <div className="form-group span2"><label className="form-label">Bio</label>
                       <textarea className="form-input" rows="3" maxLength="300" placeholder="A short intro about this member" value=${memberForm.bio} onChange=${e => setM({ bio: e.target.value })}></textarea>
                       <div className="form-hint"><span className="char-count">${memberForm.bio.length}/300</span></div></div>
